@@ -70,7 +70,7 @@ const screens = {
     const slot = side => { const p = d.photos[side]; return `<div class="slot ${side} ${p ? 'full' : ''}" id="slot-${side}" ${p ? `style="background-image:url(${photoUrl(p)})"` : ''}><span>${side === 'front' ? 'Front of bag' : 'Back of bag'}</span><input type="file" accept="image/*" data-photo="${side}" aria-label="Photo, ${side} of bag"><button type="button" data-do="dropPhoto" data-side="${side}" aria-label="Remove ${side} photo" ${p ? '' : 'hidden'}>×</button></div>`; };
     return `<div class="screen">${head(f.id ? 'Edit this coffee' : 'Check the label', 'Back', f.id ? 'recipe' : f.boughtFrom ? 'finished' : 'home', f.id || f.boughtFrom || '')}
       <div class="photos">${slot('front')}${slot('back')}</div>
-      <div id="read" ${Object.keys(d.photos).length ? '' : 'hidden'}>${!online() ? '<p class="hint">To read labels from photos, connect Google Drive in My gear. You can also type the details below.</p>' : state.drive.reading ? '<button class="big light" data-do="scan">Read the label</button>' : '<p class="hint">To read labels, add the Claude key to your script, then test the connection in My gear.</p>'}</div>
+      <div id="read" ${Object.keys(d.photos).length ? '' : 'hidden'}>${!online() ? '<p class="hint">To read labels from photos, connect Google Drive in My gear. You can also type the details below.</p>' : state.drive.reading ? '<button class="big light" data-do="scan">Read the label</button>' : '<p class="hint">To read labels, add a Gemini key to your script, then test the connection in My gear.</p>'}</div>
       <div class="fields">
         ${field('name', 'Coffee', f.name, 'maxlength="80"')}${field('roaster', 'Roaster', f.roaster, 'maxlength="80"')}
         ${field('origin', 'Origin', f.origin, 'maxlength="80"')}${field('process', 'Process', f.process, 'maxlength="60" list="processes"')}
@@ -183,7 +183,7 @@ function driveText() {
   const v = state.drive;
   if (!v?.on) return v?.tested ? 'The connection works. Nothing is sent before you tap Start.' : 'Not connected. Everything is saved on this phone only.';
   if (v.error) return `Not saved to Drive. ${esc(v.error)}`;
-  return (pending() ? 'Some changes are waiting. They are sent when there is internet.' : `Everything is in your Drive folder "Coffee app". Last saved ${v.last ? when(v.last) : 'just now'}.`) + (v.reading ? '' : ' Labels cannot be read yet, because the script has no Claude key.');
+  return (pending() ? 'Some changes are waiting. They are sent when there is internet.' : `Everything is in your Drive folder "Coffee app". Last saved ${v.last ? when(v.last) : 'just now'}.`) + (v.reading ? '' : ' Labels cannot be read yet, because the script has no Gemini key.');
 }
 // After saving or loading in the background. Never touches a screen where I am typing.
 function refresh(news) {
@@ -367,7 +367,7 @@ const actions = {
     show(`<h2>A better fit for ${esc(bag.name)}</h2>
       <div class="box"><h2>${f.technique.id === t.id ? `${esc(t.short)} already fits best` : esc(f.technique.name)}</h2><p>${f.own ? 'From your cups' : 'Early guess'}: ${esc(f.why)}.</p>${f.technique.id === t.id ? '' : `<button class="link" data-do="useFit" data-id="${esc(f.technique.id)}">Use ${esc(f.technique.short)}</button>`}</div>
       <div class="box">${a ? `<h2>${esc(a.technique.name)}</h2><p>Early guess: ${esc(a.why)}. It starts at ${unit[1]} instead of ${unit[0]}, everything else is the same. It is saved as its own technique and gets its own scores.</p><button class="link" data-do="${have ? 'useFit' : 'saveCopy'}" data-id="${have ? esc(have.id) : ''}">${have ? 'Use it' : 'Save and use it'}</button>` : `<h2>No adjusted version</h2><p>Nothing about this coffee calls for changing ${esc(t.short)}. Your ratings will fine-tune it.</p>`}</div>
-      ${online() && state.drive.reading ? `<div class="box" id="online">${onlineBox(bag)}</div>` : ''}
+      ${online() && state.drive.searching ? `<div class="box" id="online">${onlineBox(bag)}</div>` : ''}
       <button class="big light" data-do="close">Close</button>`);
   },
   findOnline() {
@@ -415,7 +415,7 @@ const actions = {
     b.disabled = true; b.textContent = 'Testing…'; $('#err').hidden = true;
     call({ action: 'ping' }, to).then(async r => {
       const other = state.drive?.url !== to.url;
-      await saveDrive({ ...to, tested: true, blocked: false, error: '', reading: r.reading, ...(other ? { rev: 0, sent: {}, photos: [] } : {}) });
+      await saveDrive({ ...to, tested: true, blocked: false, error: '', reading: r.reading, searching: r.searching, ...(other ? { rev: 0, sent: {}, photos: [] } : {}) });
       if (here()) { await go('drive'); toast('The connection works.'); }
       syncSoon();
     }).catch(e => { if (here()) problem(e.message); }).finally(() => { if (here() && b.isConnected) { b.disabled = false; b.textContent = 'Test connection'; } });
