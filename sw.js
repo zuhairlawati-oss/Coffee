@@ -1,5 +1,5 @@
 // Keeps the app working without internet. Raise the number when any file changes.
-const V = 'coffee-2';
+const V = 'coffee-3';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'art.js', 'backup.js', 'fit.js', 'learn.js', 'predict.js', 'store.js', 'sync.js', 'data/defaults.js',
   'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'fonts/familjen.woff2', 'fonts/familjen-ext.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));

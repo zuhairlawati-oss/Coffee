@@ -152,7 +152,7 @@ const screens = {
       <p class="hint">Both stay on this phone only.</p><p class="err" id="err" role="alert" hidden></p>
       ${v.tested && !v.on ? '<button class="big" style="margin-top:14px" data-do="startDrive">Start saving to Drive</button>' : ''}<button class="big light" style="margin-top:14px;width:100%" data-do="testDrive">Test connection</button>
       ${v.on ? '<div class="links"><button class="link" data-do="syncNow">Save now</button><button class="link" data-do="askDisconnect">Disconnect</button></div>' : ''}</section>
-      <section><h2>Backup file</h2><div class="rows"><button class="row" data-do="backup"><span>Save or load a file</span><b>${stampText(state.settings.lastBackup)}</b></button></div></section></div>`;
+      ${v.on ? '' : `<section><h2>Backup file</h2><div class="rows"><button class="row" data-do="backup"><span>Save or load a file</span><b>${stampText(state.settings.lastBackup)}</b></button></div></section>`}</div>`;
   },
 
   technique() {
@@ -183,7 +183,7 @@ function driveText() {
   const v = state.drive;
   if (!v?.on) return v?.tested ? 'The connection works. Nothing is sent before you tap Start.' : 'Not connected. Everything is saved on this phone only.';
   if (v.error) return `Not saved to Drive. ${esc(v.error)}`;
-  return (pending() ? 'Some changes are waiting. They are sent when there is internet.' : `Everything is in your Drive folder "Coffee app". Last saved ${v.last ? when(v.last) : 'just now'}.`) + (v.reading ? '' : ' Labels cannot be read yet, because the script has no Gemini key.');
+  return (pending() ? 'Some changes are waiting. They are sent when there is internet.' : `Everything is in your Drive folder "Coffee app": coffees, cups, techniques, gear and photos. Last saved ${v.last ? when(v.last) : 'just now'}. You need no other backup.`) + (v.reading ? '' : ' Labels cannot be read yet, because the script has no Gemini key.');
 }
 // After saving or loading in the background. Never touches a screen where I am typing.
 function refresh(news) {
