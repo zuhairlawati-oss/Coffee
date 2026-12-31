@@ -59,7 +59,7 @@ const screens = {
     const b = get('bags', id), l = cupsOf(b), top = best(l);
     const facts = [['Roaster', b.roaster], ['Origin', b.origin], ['Region', b.region], ['Process', b.process], ['Variety', b.variety], ['Altitude', b.altitude], ['Roast', cap(b.roast)], ['Tastes of', b.tastes], ['Finished', b.finishedAt && cap(dayName(b.finishedAt).replace(/^on /, ''))]].filter(f => f[1]);
     return `<div class="screen">${head(b.name, 'Back to finished bags', 'archive')}
-      <div class="box" style="margin-top:16px;background:${pic(b.picture).bg}"><h2>${top ? `Best cup ${top.score} / 10` : 'No rated cups'}</h2>${top ? `<p>${esc(top.technique.name)}, grind ${top.grind.toFixed(1)}, ${top.temp} °C, ${esc(top.paper)}. ${l.length} cup${l.length === 1 ? '' : 's'} rated.</p>` : ''}</div>
+      <div class="box" style="margin-top:16px;color:var(--plum);background:${pic(b.picture).bg}"><h2>${top ? `Best cup ${top.score} / 10` : 'No rated cups'}</h2>${top ? `<p>${esc(top.technique.name)}, grind ${top.grind.toFixed(1)}, ${top.temp} °C, ${esc(top.paper)}. ${l.length} cup${l.length === 1 ? '' : 's'} rated.</p>` : ''}</div>
       <div class="rows" style="margin-top:16px">${facts.map(f => `<div class="row"><span>${f[0]}</span><b>${esc(f[1])}</b></div>`).join('')}</div>
       <div class="foot"><button class="big" data-do="again" data-id="${id}">Bought it again</button>
       <div class="links"><button class="link" data-do="reopen" data-id="${id}">Open this bag again</button><button class="link" data-do="askDelete" data-id="${id}">Delete</button></div></div></div>`;
@@ -97,7 +97,7 @@ const screens = {
     const s = mine || suggest({ bag, technique: t, bags: state.bags, brews: state.brews, settings: state.settings });
     const chips = mine ? [mine.technique, ...techs.filter(x => x.id !== t.id)] : techs;
     const steps = `<ul class="steps">${t.pours.map(p => `<li><b>${esc(p.time)}</b><span>To ${p.to} g. ${esc(p.note)}</span></li>`).join('')}</ul><p>${t.done ? `Finished at ${esc(t.done)}. ` : ''}${esc(t.notes)}</p>${/^https?:\/\//i.test(t.link || '') ? `<a class="link" style="display:inline-flex;align-items:center;color:inherit" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">Open the recipe link</a>` : ''}`;
-    const n = t.pours.length, ramp = ['var(--peach)', 'var(--mid)', 'var(--bag)'];
+    const n = t.pours.length, ramp = ['var(--peach)', 'var(--mid)', 'var(--full)'];
     const cols = n === 3 ? '1fr 1.2fr 1.4fr' : n === 2 ? '1fr 1.6fr' : n === 1 ? '1fr' : 'repeat(3, minmax(0, 1fr))';
     const pours = `<div class="pours" style="grid-template-columns:${cols}">${t.pours.map((p, i) => `<div style="background:${ramp[n === 1 ? 2 : Math.round((i / (n - 1)) * 2)]}"><b>${esc(p.time)}</b>to ${p.to} g</div>`).join('')}</div>`;
     const other = !mine && s.offer && offerFor(bag, t);
@@ -217,10 +217,11 @@ function render() {
   old.forEach(u => URL.revokeObjectURL(u));
   const chip = $('.chip.on'), row = $('.chips');
   if (chip) row.scrollLeft = chip.offsetLeft - row.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2;
-  const bag = bagHere(), root = document.documentElement.style; // on the whole page, because the pop-up is outside #app
-  for (const [k, v] of Object.entries(theme(bag?.picture))) bag ? root.setProperty(k, v) : root.removeProperty(k);
-  document.body.style.background = ui.screen === 'rate' ? 'var(--bag)' : '#fff';
-  document.querySelector('meta[name=theme-color]').content = ['rate', 'recipe'].includes(ui.screen) ? pic(bag.picture).bg : '#ffffff';
+  const bag = bagHere(), look = theme(bag?.picture), root = document.documentElement.style; // on the whole page, because the pop-up is outside #app
+  for (const [k, v] of Object.entries(look)) bag ? root.setProperty(k, v) : root.removeProperty(k);
+  root.colorScheme = bag && pic(bag.picture).night ? 'dark' : '';
+  document.body.style.background = ui.screen === 'rate' ? 'var(--rate)' : 'var(--page)';
+  document.querySelector('meta[name=theme-color]').content = !bag ? '#ffffff' : look[{ rate: '--rate', recipe: '--bag' }[ui.screen] || '--page'];
 }
 
 const emptyBag = () => ({ name: '', roaster: '', origin: '', region: '', process: '', variety: '', altitude: '', roast: '', roastDate: '', tastes: '', picture: 'other', pictureChosen: false, photoIds: [] });
