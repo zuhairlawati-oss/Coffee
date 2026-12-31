@@ -87,7 +87,7 @@ const screens = {
 
   recipe(id) {
     const bag = get('bags', id), w = waiting(), mine = w && w.bagId === id ? w : null;
-    const techs = usable(), t = mine ? mine.technique : firstTechnique(bag, state.techniques, state.brews);
+    const techs = usable(), t = mine ? mine.technique : firstTechnique(bag, state);
     const line = [country(bag), bag.roast && `${bag.roast} roast`].filter(Boolean).join(', ');
     const top = best(cupsOf(bag));
     const longest = Math.max(...bag.name.split(/\s+/).map(x => x.length)), size = Math.max(24, Math.min(44, Math.floor(352 / Math.max(8, longest)), bag.name.length > 34 ? 26 : bag.name.length > 20 ? 32 : 44));
@@ -248,7 +248,7 @@ function fetchAway(draft) {
 
 // Remember when another technique was offered, so it comes at most once per 3 cups.
 async function markOffer(bag) {
-  const t = firstTechnique(bag, state.techniques, state.brews), n = cupsOf(bag).length;
+  const t = firstTechnique(bag, state), n = cupsOf(bag).length;
   if (waiting()?.bagId === bag.id || !t || bag.offer?.count === n) return;
   if (suggest({ bag, technique: t, bags: state.bags, brews: state.brews, settings: state.settings }).offer && offerFor(bag, t)) await saveBag({ ...bag, offer: { count: n } });
 }
@@ -337,11 +337,11 @@ const actions = {
   // Recipe
   async technique(d) { await saveBag({ ...get('bags', ui.id), techniqueId: d.id }); await markOffer(get('bags', ui.id)); stay(); },
   async keep() {
-    const bag = get('bags', ui.id), t = firstTechnique(bag, state.techniques, state.brews), s = suggest({ bag, technique: t, bags: state.bags, brews: state.brews, settings: state.settings });
+    const bag = get('bags', ui.id), t = firstTechnique(bag, state), s = suggest({ bag, technique: t, bags: state.bags, brews: state.brews, settings: state.settings });
     await saveBag({ ...bag, kept: [...(bag.kept || []), { techniqueId: t.id, grind: s.grind, temp: s.temp, after: cupsOf(bag).at(-1).id }] }); stay();
   },
   async unkeep() {
-    const bag = get('bags', ui.id), t = firstTechnique(bag, state.techniques, state.brews);
+    const bag = get('bags', ui.id), t = firstTechnique(bag, state);
     await saveBag({ ...bag, kept: (bag.kept || []).filter(k => k.techniqueId !== t.id) }); stay();
   },
   async tryOther(d) { const b = get('bags', ui.id); await saveBag({ ...b, techniqueId: d.id, offer: { count: cupsOf(b).length, dismissed: true } }); stay(); },
@@ -349,7 +349,7 @@ const actions = {
   async brew() {
     const w = waiting(), bag = get('bags', ui.id);
     if (w) return show(`<h2>First, how was your ${esc(nick(get('bags', w.bagId)))}?</h2><p>That cup is still waiting for a rating.</p><button class="big" data-do="rateFirst" data-id="${w.id}">Rate it</button><button class="big light" data-do="notBrewed" data-id="${w.id}">I didn't brew it</button><button class="big light" data-do="close">Cancel</button>`);
-    const t = firstTechnique(bag, state.techniques, state.brews), s = suggest({ bag, technique: t, bags: state.bags, brews: state.brews, settings: state.settings }), g = state.settings.gear;
+    const t = firstTechnique(bag, state), s = suggest({ bag, technique: t, bags: state.bags, brews: state.brews, settings: state.settings }), g = state.settings.gear;
     await put('brews', { bagId: bag.id, techniqueId: t.id, technique: structuredClone(t), grinder: g.grinder, dripper: g.dripper, paper: g.paper, dose: DOSE, water: WATER, temp: s.temp, grind: s.grind,
       suggestedChange: s.change || s.declined || null, accepted: !!s.change, status: 'waiting', brewedAt: new Date().toISOString(), score: null, tastes: [], finishTime: '', note: '' });
     if (bag.techniqueId !== t.id) await saveBag({ ...bag, techniqueId: t.id });
@@ -360,7 +360,7 @@ const actions = {
   paper() { const now = state.settings.gear.paper; show(`<h2>Paper in use</h2><div class="pick">${[...new Set([now, 'Hario 01', 'Cafec 01', 'Timemore 01'])].map(p => `<button class="${p === now ? 'on' : ''}" data-do="setPaper" data-v="${esc(p)}">${esc(p)}</button>`).join('')}</div>${field('gv', 'Other', '', 'maxlength="40"')}<button class="big" data-do="setPaper">Save</button><button class="big light" data-do="close">Cancel</button>`); },
   async setPaper(d) { const v = d.v || val('gv'); if (v) await saveSettings({ gear: { ...state.settings.gear, paper: v } }); close(); stay(); },
   fit() {
-    const bag = get('bags', ui.id), t = firstTechnique(bag, state.techniques, state.brews);
+    const bag = get('bags', ui.id), t = firstTechnique(bag, state);
     const f = bestFit({ bag, techniques: state.techniques, bags: state.bags, brews: state.brews, settings: state.settings });
     const a = t.basedOn ? null : adjustedCopy(t, bag, state.settings), have = a && live(state.techniques).find(x => x.basedOn === t.id && x.name === a.technique.name);
     const unit = a && (a.lever === 'grind' ? [a.from.toFixed(1), a.to.toFixed(1)] : [a.from + ' °C', a.to + ' °C']);
@@ -385,7 +385,7 @@ const actions = {
   async useFound(d) { const t = found.list[+d.v].technique, b = found.bagId; close(); await go('technique', null, t, b); },
   async useFit(d) { const t = get('techniques', d.id); if (!t.active) await put('techniques', { ...t, active: true }); close(); await actions.technique(d); scrollTo(0, 0); },
   async saveCopy() {
-    const bag = get('bags', ui.id), t = firstTechnique(bag, state.techniques, state.brews), n = await put('techniques', { ...adjustedCopy(t, bag, state.settings).technique, order: Date.now() });
+    const bag = get('bags', ui.id), t = firstTechnique(bag, state), n = await put('techniques', { ...adjustedCopy(t, bag, state.settings).technique, order: Date.now() });
     close(); await actions.technique({ id: n.id }); scrollTo(0, 0);
   },
 
@@ -460,7 +460,7 @@ const actions = {
     if (d.finishTime && !/^\d{1,2}:[0-5]\d$/.test(d.finishTime)) return toast('Write the finish time like 2:38.');
     await put('brews', { ...b, ...d, paper: d.paper || b.paper, status: 'rated' });
     if (was) return go('recipe', b.bagId);
-    const bag = get('bags', b.bagId), t = firstTechnique(bag, state.techniques, state.brews);
+    const bag = get('bags', b.bagId), t = firstTechnique(bag, state);
     await go('home');
     if (t) { const s = suggest({ bag, technique: t, bags: state.bags, brews: state.brews, settings: state.settings }); toast(`Saved. Next time: ${s.change ? s.title.replace('One change today: ', '') : 'the same recipe'}.`); }
   },

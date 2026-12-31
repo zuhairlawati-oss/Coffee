@@ -53,15 +53,14 @@ export function adjustedCopy(technique, bag, settings) {
   return { technique: copy, lever: r.lever, from, to, why: r.why };
 }
 
-/** A bag keeps its last technique. A new one starts with the best average score, or Laminar. */
-export function firstTechnique(bag, techniques, brews) {
+/** A bag keeps its last technique. A new one starts with the recommended one, the same as in "Find a better fit". */
+export function firstTechnique(bag, { techniques, bags, brews, settings }) {
   const on = techniques.filter(usable), find = id => on.find(t => t.id === id);
   const l = brews.filter(b => !b.deleted), mine = l.filter(b => b.bagId === bag.id).sort(byDate).at(-1);
   if (find(bag.techniqueId)) return find(bag.techniqueId);
   if (mine && find(mine.techniqueId)) return find(mine.techniqueId);
   if (bag.startFrom && find(bag.startFrom.techniqueId)) return find(bag.startFrom.techniqueId);
-  const scored = on.map(t => ({ t, l: l.filter(b => rated(b) && b.techniqueId === t.id) })).filter(x => x.l.length).sort((a, b) => avg(b.l) - avg(a.l));
-  return scored[0]?.t || find('laminar') || on[0] || null;
+  return bestFit({ bag, techniques, bags, brews, settings })?.technique || null;
 }
 
 export function scalePours(pours, water = WATER) {
