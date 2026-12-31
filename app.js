@@ -5,7 +5,7 @@ import { bestFit, adjustedCopy, fromRecipe, firstTechnique, scalePours, checkTec
 import { state, open, put, remove, saveSettings, saveBag, removeBag, loadBackup, localPhoto, saveDrive, hooks, newId } from './store.js';
 import { LINK, call, slow, sync, pending, sendPhoto, getPhoto } from './sync.js';
 import { buildBackup, readBackup } from './backup.js';
-import { PICTURES, pic, pictureFor, small, hero } from './art.js';
+import { PICTURES, pic, theme, pictureFor, small, hero } from './art.js';
 
 const BREW_MS = 4 * 60 * 1000; // while I am still pouring, coming back shows the recipe, not the rating
 const $ = s => document.querySelector(s), app = $('#app'), sheet = $('#sheet');
@@ -97,7 +97,7 @@ const screens = {
     const s = mine || suggest({ bag, technique: t, bags: state.bags, brews: state.brews, settings: state.settings });
     const chips = mine ? [mine.technique, ...techs.filter(x => x.id !== t.id)] : techs;
     const steps = `<ul class="steps">${t.pours.map(p => `<li><b>${esc(p.time)}</b><span>To ${p.to} g. ${esc(p.note)}</span></li>`).join('')}</ul><p>${t.done ? `Finished at ${esc(t.done)}. ` : ''}${esc(t.notes)}</p>${/^https?:\/\//i.test(t.link || '') ? `<a class="link" style="display:inline-flex;align-items:center;color:inherit" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">Open the recipe link</a>` : ''}`;
-    const n = t.pours.length, ramp = ['#ffe0c2', '#ffc48c', '#ffb067'];
+    const n = t.pours.length, ramp = ['var(--peach)', 'var(--mid)', 'var(--bag)'];
     const cols = n === 3 ? '1fr 1.2fr 1.4fr' : n === 2 ? '1fr 1.6fr' : n === 1 ? '1fr' : 'repeat(3, minmax(0, 1fr))';
     const pours = `<div class="pours" style="grid-template-columns:${cols}">${t.pours.map((p, i) => `<div style="background:${ramp[n === 1 ? 2 : Math.round((i / (n - 1)) * 2)]}"><b>${esc(p.time)}</b>to ${p.to} g</div>`).join('')}</div>`;
     const other = !mine && s.offer && offerFor(bag, t);
@@ -208,14 +208,19 @@ function offerFor(bag, t) {
   return bestFit({ bag, techniques: fresh.length ? fresh : rest, bags: state.bags, brews: state.brews, settings: state.settings });
 }
 
+// The bag whose colours this screen takes, if any.
+const bagHere = () => get('bags', ui.screen === 'rate' ? get('brews', ui.id)?.bagId : ui.screen === 'technique' ? ui.forBag : ['recipe', 'finished', 'label'].includes(ui.screen) ? ui.id : null);
+
 function render() {
   const old = urls; urls = [];
   app.innerHTML = screens[ui.screen](ui.id);
   old.forEach(u => URL.revokeObjectURL(u));
   const chip = $('.chip.on'), row = $('.chips');
   if (chip) row.scrollLeft = chip.offsetLeft - row.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2;
-  document.body.style.background = ui.screen === 'rate' ? '#ffb067' : '#fff';
-  document.querySelector('meta[name=theme-color]').content = ui.screen === 'rate' ? '#ffb067' : ui.screen === 'recipe' ? pic(get('bags', ui.id).picture).bg : '#ffffff';
+  const bag = bagHere(), root = document.documentElement.style; // on the whole page, because the pop-up is outside #app
+  for (const [k, v] of Object.entries(theme(bag?.picture))) bag ? root.setProperty(k, v) : root.removeProperty(k);
+  document.body.style.background = ui.screen === 'rate' ? 'var(--bag)' : '#fff';
+  document.querySelector('meta[name=theme-color]').content = ['rate', 'recipe'].includes(ui.screen) ? pic(bag.picture).bg : '#ffffff';
 }
 
 const emptyBag = () => ({ name: '', roaster: '', origin: '', region: '', process: '', variety: '', altitude: '', roast: '', roastDate: '', tastes: '', picture: 'other', pictureChosen: false, photoIds: [] });
