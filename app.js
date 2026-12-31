@@ -1,6 +1,6 @@
 // The screens. Rules are in learn.js and fit.js, saving is in store.js.
 import { DOSE, WATER } from './data/defaults.js';
-import { suggest, best, rated, byDate, dayName } from './learn.js';
+import { suggest, best, rated, byDate, dayName, root, sameWay, madeWith } from './learn.js';
 import { bestFit, adjustedCopy, fromRecipe, firstTechnique, scalePours, checkTechnique } from './fit.js';
 import { state, open, put, remove, saveSettings, saveBag, removeBag, loadBackup, localPhoto, saveDrive, hooks, newId } from './store.js';
 import { LINK, call, slow, sync, pending, sendPhoto, getPhoto } from './sync.js';
@@ -204,7 +204,7 @@ function card(b) {
 }
 
 function offerFor(bag, t) {
-  const tried = new Set(cupsOf(bag).map(b => b.techniqueId)), rest = usable().filter(x => x.id !== t.id), fresh = rest.filter(x => !tried.has(x.id));
+  const tried = cupsOf(bag).map(madeWith), rest = usable().filter(x => !sameWay(x, t)), fresh = rest.filter(x => !tried.some(w => sameWay(x, w)));
   return bestFit({ bag, techniques: fresh.length ? fresh : rest, bags: state.bags, brews: state.brews, settings: state.settings });
 }
 
@@ -344,11 +344,11 @@ const actions = {
   async technique(d) { await saveBag({ ...get('bags', ui.id), techniqueId: d.id }); await markOffer(get('bags', ui.id)); stay(); },
   async keep() {
     const bag = get('bags', ui.id), t = firstTechnique(bag, state), s = suggest({ bag, technique: t, bags: state.bags, brews: state.brews, settings: state.settings });
-    await saveBag({ ...bag, kept: [...(bag.kept || []), { techniqueId: t.id, grind: s.grind, temp: s.temp, after: cupsOf(bag).at(-1).id }] }); stay();
+    await saveBag({ ...bag, kept: [...(bag.kept || []), { techniqueId: root(t), grind: s.grind, temp: s.temp, after: cupsOf(bag).at(-1).id }] }); stay();
   },
   async unkeep() {
     const bag = get('bags', ui.id), t = firstTechnique(bag, state);
-    await saveBag({ ...bag, kept: (bag.kept || []).filter(k => k.techniqueId !== t.id) }); stay();
+    await saveBag({ ...bag, kept: (bag.kept || []).filter(k => k.techniqueId !== root(t)) }); stay();
   },
   async tryOther(d) { const b = get('bags', ui.id); await saveBag({ ...b, techniqueId: d.id, offer: { count: cupsOf(b).length, dismissed: true } }); stay(); },
   async notNow() { const b = get('bags', ui.id); await saveBag({ ...b, offer: { count: cupsOf(b).length, dismissed: true } }); stay(); },
@@ -368,11 +368,13 @@ const actions = {
   fit() {
     const bag = get('bags', ui.id), t = firstTechnique(bag, state);
     const f = bestFit({ bag, techniques: state.techniques, bags: state.bags, brews: state.brews, settings: state.settings });
-    const a = t.basedOn ? null : adjustedCopy(t, bag, state.settings), have = a && live(state.techniques).find(x => x.basedOn === t.id && x.name === a.technique.name);
+    const c = t.basedOn ? null : adjustedCopy(t, bag, state.settings), at = x => suggest({ bag, technique: x, bags: state.bags, brews: state.brews, settings: state.settings })[c.lever];
+    const a = c && at(t) === c.from && at(c.technique) === c.to ? c : null; // once shared cups decide the settings, a copy would change nothing
+    const fits = sameWay(f.technique, t), have = a && live(state.techniques).find(x => x.basedOn === t.id && x.name === a.technique.name);
     const unit = a && (a.lever === 'grind' ? [a.from.toFixed(1), a.to.toFixed(1)] : [a.from + ' °C', a.to + ' °C']);
     show(`<h2>A better fit for ${esc(bag.name)}</h2>
-      <div class="box"><h2>${f.technique.id === t.id ? `${esc(t.short)} already fits best` : esc(f.technique.name)}</h2><p>${f.own ? 'From your cups' : 'Early guess'}: ${esc(f.why)}.</p>${f.technique.id === t.id ? '' : `<button class="link" data-do="useFit" data-id="${esc(f.technique.id)}">Use ${esc(f.technique.short)}</button>`}</div>
-      <div class="box">${a ? `<h2>${esc(a.technique.name)}</h2><p>Early guess: ${esc(a.why)}. It starts at ${unit[1]} instead of ${unit[0]}, everything else is the same. It is saved as its own technique and gets its own scores.</p><button class="link" data-do="${have ? 'useFit' : 'saveCopy'}" data-id="${have ? esc(have.id) : ''}">${have ? 'Use it' : 'Save and use it'}</button>` : `<h2>No adjusted version</h2><p>Nothing about this coffee calls for changing ${esc(t.short)}. Your ratings will fine-tune it.</p>`}</div>
+      <div class="box"><h2>${fits ? `${esc(t.short)} already fits best` : esc(f.technique.name)}</h2><p>${f.own ? 'From your cups' : 'Early guess'}: ${esc(f.why)}.</p>${fits ? '' : `<button class="link" data-do="useFit" data-id="${esc(f.technique.id)}">Use ${esc(f.technique.short)}</button>`}</div>
+      <div class="box">${a ? `<h2>${esc(a.technique.name)}</h2><p>Early guess: ${esc(a.why)}. It starts at ${unit[1]} instead of ${unit[0]}, everything else is the same. It is saved as its own technique and shares its cups with ${esc(t.short)}.</p><button class="link" data-do="${have ? 'useFit' : 'saveCopy'}" data-id="${have ? esc(have.id) : ''}">${have ? 'Use it' : 'Save and use it'}</button>` : `<h2>No adjusted version</h2><p>${c ? 'Your own cups already decide the settings here.' : `Nothing about this coffee calls for changing ${esc(t.short)}.`} Your ratings will fine-tune it.</p>`}</div>
       ${online() && state.drive.searching ? `<div class="box" id="online">${onlineBox(bag)}</div>` : ''}
       <button class="big light" data-do="close">Close</button>`);
   },

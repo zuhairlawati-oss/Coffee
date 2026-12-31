@@ -1,6 +1,6 @@
 // Which technique fits a coffee, adjusted copies, and scaling recipes. No screen code.
 import { FIT_RULES, ADJUST_RULES, GRIND_WORDS, TEMP_MIN, TEMP_MAX, DOSE, WATER } from './data/defaults.js';
-import { rated, roastKey, byDate } from './learn.js';
+import { rated, roastKey, byDate, sameWay, madeWith } from './learn.js';
 
 export function processKind(text) {
   const t = (text || '').toLowerCase();
@@ -23,11 +23,11 @@ const matches = (rule, bag) => (!rule.roast || rule.roast.includes(bag.roast)) &
 export function bestFit({ bag, techniques, bags, brews, settings, exclude }) {
   const like = new Set(bags.filter(b => !b.deleted && roastKey(b.roast) === roastKey(bag.roast) && processKind(b.process) === processKind(bag.process)).map(b => b.id));
   const scored = techniques.filter(usable).map(t => {
-    const l = brews.filter(b => rated(b) && b.techniqueId === t.id && like.has(b.bagId) && b.grinder === settings.gear.grinder && b.dripper === settings.gear.dripper);
+    const l = brews.filter(b => rated(b) && sameWay(t, madeWith(b)) && like.has(b.bagId) && b.grinder === settings.gear.grinder && b.dripper === settings.gear.dripper);
     return { technique: t, score: l.length >= 3 ? avg(l) : null, cups: l.length };
   });
   const list = scored.filter(s => s.technique.id !== exclude);
-  const top = list.filter(s => s.score >= 7).sort((a, b) => b.score - a.score)[0];
+  const top = list.filter(s => s.score >= 7).sort((a, b) => b.score - a.score || !!a.technique.basedOn - !!b.technique.basedOn)[0]; // a copy shares its cups, so the original wins the tie
   if (top) return { technique: top.technique, own: true, why: `your ${top.cups} cups with it on similar coffees averaged ${top.score.toFixed(1)}` };
   const free = list.filter(s => s.score === null);
   for (const r of FIT_RULES) {

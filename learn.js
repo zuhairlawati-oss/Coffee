@@ -16,6 +16,12 @@ function unusual(from, to, [lo, hi]) {
   return (to > hi && to > from) || (to < lo && to < from) ? ` ${to.toFixed(1)} is outside your usual ${lo.toFixed(1)} to ${hi.toFixed(1)}, but your last cup points there.` : '';
 }
 
+// A copy with the same pours is the same way of brewing: only the start differs, so they share their cups. Once its pours change, it stands alone.
+const pours = t => JSON.stringify(t.pours.map(p => [p.time, p.to]));
+export const root = t => t.basedOn || t.id;
+export const madeWith = cup => ({ ...cup.technique, id: cup.techniqueId }); // as it was when I brewed
+export const sameWay = (a, b) => a.id === b.id || (root(a) === root(b) && !!a.pours && !!b.pours && pours(a) === pours(b));
+
 const levers = (a, b) => ['grind', 'temp'].filter(l => a[l] !== b[l]);
 const show = (lever, v) => (lever === 'grind' ? v.toFixed(1) : `${v} °C`);
 
@@ -61,7 +67,7 @@ export function startSettings(technique, bag, settings) {
 export function suggest({ bag, technique, brews, bags = [], settings, now = new Date() }) {
   const gear = settings.gear, [lo, hi] = settings.grindLimits;
   const ofBag = brews.filter(b => rated(b) && b.bagId === bag.id).sort(byDate);
-  const h = ofBag.filter(b => b.techniqueId === technique.id && b.grinder === gear.grinder && b.dripper === gear.dripper);
+  const h = ofBag.filter(b => sameWay(technique, madeWith(b)) && b.grinder === gear.grinder && b.dripper === gear.dripper);
   const n = ofBag.length, seen = bag.offer;
   const offer = n >= 3 && !ofBag.some(b => b.score >= 8) &&
     (!seen || n >= seen.count + 3 || (n === seen.count && !seen.dismissed));
@@ -86,7 +92,7 @@ export function suggest({ bag, technique, brews, bags = [], settings, now = new 
   const stay = (title, reason, o = {}) => out({ kind: 'same', title, reason, base, ...o }, base);
   const move = (to, title, reason) => {
     const lever = levers(base, to)[0];
-    const kept = (bag.kept || []).some(k => k.techniqueId === technique.id && k.grind === to.grind && k.temp === to.temp && k.after === latest);
+    const kept = (bag.kept || []).some(k => k.techniqueId === root(technique) && k.grind === to.grind && k.temp === to.temp && k.after === latest);
     if (kept) return stay(`Keeping ${show(lever, base[lever])}`, 'This change will not come up again before you rate another cup.', { kind: 'kept', declined: { lever, from: base[lever], to: to[lever] } });
     return out({ kind: 'change', title, reason, base, change: { lever, from: base[lever], to: to[lever] } }, to);
   };
